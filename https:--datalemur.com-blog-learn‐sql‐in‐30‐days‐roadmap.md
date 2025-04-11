@@ -1,0 +1,1 @@
+https://datalemur.com/blog/learn-sql-in-30-days-roadmap
