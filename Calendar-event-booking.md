@@ -163,107 +163,158 @@ Would you like to add features like **event creation, editing, or color-coded ev
 
 # Backend API
 
-Great! Let’s break it down into three parts: **event filtering**, **UI styling with Bootstrap 5**, and **JWT authentication customization**.
+## 1. jhipster setup a application event_bookings, project type monolithic, database postgress, authenticate JWT, Generate Sprint Boot REST APIs, create JPA repositories, Frontend UI components ReactJS, Multi tenant, multi language
+
+You're looking to set up a **JHipster application** with **EventBookings and Projects**, using a **monolithic architecture**, **PostgreSQL**, **JWT authentication**, **Spring Boot REST APIs**, **JPA repositories**, a **ReactJS frontend**, **multi-tenancy**, and **multi-language support**. Let’s break it down step by step 🚀.
 
 ---
 
-### **1️⃣ Event Filtering**
-To implement custom event filtering in **React** (using `react-big-calendar`), modify the **date filter logic**:
+### **1️⃣ Generate a JHipster Application**
+First, install JHipster:
 
-#### ✅ **Add Month, Week, and Day Filtering in React**
-```jsx
-import React, { useState } from "react";
-import { Calendar, Views, momentLocalizer } from "react-big-calendar";
-import moment from "moment";
-import "react-big-calendar/lib/css/react-big-calendar.css";
-
-const localizer = momentLocalizer(moment);
-
-const EventCalendar = ({ events }) => {
-  const [view, setView] = useState(Views.MONTH);
-
-  const filteredEvents = events.filter(event => {
-    const today = new Date();
-    if (view === Views.MONTH) {
-      return new Date(event.start_date).getMonth() === today.getMonth();
-    } else if (view === Views.WEEK) {
-      const start = moment().startOf("week");
-      const end = moment().endOf("week");
-      return moment(event.start_date).isBetween(start, end);
-    } else if (view === Views.DAY) {
-      return new Date(event.start_date).toDateString() === today.toDateString();
-    }
-  });
-
-  return (
-    <div>
-      <h3>View Mode: {view}</h3>
-      <Calendar
-        localizer={localizer}
-        events={filteredEvents}
-        startAccessor="start_date"
-        endAccessor="end_date"
-        views={[Views.MONTH, Views.WEEK, Views.DAY]}
-        defaultView={view}
-        onView={(newView) => setView(newView)}
-      />
-    </div>
-  );
-};
-
-export default EventCalendar;
-```
-Now users can filter events dynamically based on selected views (**Month, Week, Day**).
-
----
-
-### **2️⃣ UI Styling with Bootstrap 5**
-First, install **Bootstrap 5**:
 ```bash
-npm install bootstrap
+npm install -g generator-jhipster
 ```
-Import it in your `index.js`:
-```jsx
-import "bootstrap/dist/css/bootstrap.min.css";
-```
-#### ✅ **Improve UI Styling**
-Modify components to use Bootstrap:
-```jsx
-<div className="container mt-4">
-  <h3 className="text-primary">Event Calendar</h3>
-  <button className="btn btn-success">Create Event</button>
-</div>
-```
-Bootstrap classes like `container`, `text-primary`, and `btn btn-success` will make your UI cleaner and more responsive.
 
-Would you like additional styling features, like **custom modals or event badges**?
+Create your new application:
+
+```bash
+mkdir event-booking-app && cd event-booking-app
+jhipster
+```
+
+During the interactive setup, choose:
+- **Application type:** `Monolithic`
+- **Database:** `PostgreSQL`
+- **Authentication:** `JWT`
+- **Frontend framework:** `React`
+- **Multi-language:** ✅ (Select the languages you need)
+- **Multi-tenancy:** ✅ (Choose schema-based or row-based)
+
+JHipster will generate your backend and frontend automatically! 🚀
 
 ---
 
-### **3️⃣ JWT Authentication Customization**
-By default, JHipster uses **JWT for authentication**. To **customize JWT rules**, modify `SecurityConfiguration.java`:
+### **2️⃣ Define Your Entities (EventBookings & Projects)**
+Use JHipster's **entity generator** to create them.
 
-#### ✅ **Add Custom Role-Based Access**
+#### ✅ **Create the `Project` Entity**
+```bash
+jhipster entity Project
+```
+Define fields:
+- `id` (Auto-generated)
+- `name` (`String`, required)
+- `description` (`Text`)
+
+#### ✅ **Create the `EventBooking` Entity**
+```bash
+jhipster entity EventBooking
+```
+Define fields:
+- `id` (Auto-generated)
+- `startDate` (`Instant`)
+- `endDate` (`Instant`)
+- `note` (`Text`)
+- `project` (`Many-to-One` relationship to `Project`)
+
+JHipster will generate **Spring Boot REST APIs**, **JPA repositories**, and **React UI components**!
+
+---
+
+### **3️⃣ Implement Multi-Tenancy**
+JHipster does not support **multi-tenancy out of the box**, so you need to add **tenant-based filtering**.
+
+#### ✅ **Option 1: Schema-Based Multi-Tenancy (Separate Databases)**
+Modify your `application.yml`:
+```yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/{tenantDb}
+```
+Each **tenant gets its own schema** dynamically.
+
+#### ✅ **Option 2: Row-Based Multi-Tenancy (Shared Database)**
+Modify your entities:
+
 ```java
-@Configuration
-@EnableWebSecurity
-public class SecurityConfiguration {
-    
-    @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http
-            .authorizeHttpRequests()
-            .requestMatchers("/api/events/**").hasRole("USER")  // Only users can access events
-            .requestMatchers("/api/admin/**").hasRole("ADMIN")  // Admin-only routes
-            .anyRequest().authenticated()
-            .and()
-            .oauth2ResourceServer(OAuth2ResourceServerConfigurer::jwt);
-        
-        return http.build();
+@Entity
+@Table(name = "projects")
+public class Project {
+    @Column(nullable = false)
+    private String tenantId;  // Each tenant gets its own data
+}
+```
+
+Modify repositories to **filter by tenant**:
+
+```java
+@Repository
+public interface ProjectRepository extends JpaRepository<Project, Long> {
+    List<Project> findByTenantId(String tenantId);
+}
+```
+
+---
+
+### **4️⃣ Enable JWT Tenant Assignment**
+Modify **TokenProvider.java** to store tenant ID:
+
+```java
+public class CustomTokenProvider extends TokenProvider {
+    @Override
+    public String createToken(Authentication authentication) {
+        String tenantId = getTenantFromUser(authentication);
+        return Jwts.builder()
+            .setSubject(authentication.getName())
+            .claim("tenantId", tenantId)
+            .signWith(SignatureAlgorithm.HS512, secretKey)
+            .compact();
     }
 }
 ```
-Now, only **authorized users** can access event-related APIs.
 
-Would you like advanced authentication features, like **refresh tokens or custom claims**? 🚀
+This ensures **each tenant gets a unique token**.
+
+---
+
+### **5️⃣ Configure Multi-Language Support**
+Modify **i18n configuration** in `src/main/webapp/i18n`.
+
+#### ✅ **Enable Multi-Language UI in React**
+```jsx
+import { useTranslation } from "react-i18next";
+
+const MyComponent = () => {
+    const { t } = useTranslation();
+    return <h1>{t("welcome_message")}</h1>;
+};
+```
+
+Edit `src/main/webapp/i18n/en.json`:
+
+```json
+{
+    "welcome_message": "Welcome to Event Booking App!"
+}
+```
+
+Add other language JSON files (`vi.json`, `fr.json`, etc.).
+
+---
+
+### **6️⃣ Deploy & Run**
+Start the application:
+
+```bash
+./mvnw
+npm start
+```
+
+Now you have **multi-tenant**, **multi-language**, **React + Spring Boot**, and **JWT authentication** in JHipster! 🚀  
+
+Would you like **dynamic tenant creation** or **role-based permissions** for event bookings? 😊
+
+
+
 
