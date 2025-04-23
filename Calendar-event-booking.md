@@ -1,3 +1,27 @@
+<HTML><HEAD></HEAD><BODY><!--StartFragment --><p>You can structure a <strong>PostgreSQL</strong> database table to store calendar event bookings with relevant details. Here's an example schema:</p>
+<h3><strong>Table: event_bookings</strong></h3>
+
+Column Name | Data Type | Description
+-- | -- | --
+id | SERIAL PRIMARY KEY | Unique identifier for each event
+project_name | VARCHAR(255) | Name of the associated project
+start_date | TIMESTAMP | Event start date and time
+end_date | TIMESTAMP | Event end date and time
+note | TEXT | Additional details about the event
+
+
+<h3><strong>Example Query to Create Table</strong></h3>
+<pre><code class="language-sql">CREATE TABLE event_bookings (
+    id SERIAL PRIMARY KEY,
+    project_name VARCHAR(255) NOT NULL,
+    start_date TIMESTAMP NOT NULL,
+    end_date TIMESTAMP NOT NULL,
+    note TEXT
+);
+</code></pre>
+<p>Would you like help with queries to insert, update, or retrieve data from this structure? 🚀</p>
+<!--EndFragment --></BODY></HTML>
+
 <HTML><HEAD></HEAD><BODY><!--StartFragment --><p>You can create a <strong>projects</strong> table to store static project data and establish a relationship with the <code>event_bookings</code> table using a <strong>foreign key</strong>. Here's how you can structure it in PostgreSQL:</p>
 <h3><strong>Table: projects</strong></h3>
 
