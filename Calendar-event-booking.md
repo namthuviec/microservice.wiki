@@ -939,3 +939,119 @@ GET /api/events # Accessible to ROLE_USER, ROLE_TENANT_OWNER
 ```
 
 Would you like to **integrate tenant-specific claims** or **custom permissions per tenant role**? 🚀
+
+## 7. custom permissions per tenant role
+
+Setting up **custom permissions per tenant role** allows each tenant to define and control **fine-grained access** to their own resources. Here's how to implement **tenant-specific permissions dynamically** in a JHipster microservice architecture.
+
+---
+
+### **1️⃣ Extend the Tenant Role Entity**
+Modify the `TenantRole` entity to support **permissions per role**:
+
+```java
+@Entity
+@Table(name = "tenant_roles")
+public class TenantRole {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String roleName;  // e.g., "MANAGER", "SUPERVISOR"
+
+    @Column(nullable = false)
+    private String tenantId;  // Role belongs to a specific tenant
+
+    @ElementCollection
+    private Set<String> allowedActions;  // Dynamic permissions per role
+}
+```
+Now, **each role within a tenant can have a unique set of allowed actions** (e.g., `"CREATE_EVENT"`, `"EDIT_PROJECT"`).
+
+---
+
+### **2️⃣ Create a Dynamic Permission Management API**
+Expose endpoints for tenants to **assign role permissions dynamically**.
+
+```java
+@RestController
+@RequestMapping("/api/tenants/{tenantId}/roles")
+public class TenantRoleController {
+
+    @Autowired
+    private TenantRoleService roleService;
+
+    @PostMapping("/{roleName}/permissions")
+    public ResponseEntity<TenantRole> updatePermissions(
+        @PathVariable String tenantId, @PathVariable String roleName, @RequestBody Set<String> actions) {
+        
+        TenantRole role = roleService.updateRolePermissions(tenantId, roleName, actions);
+        return ResponseEntity.ok(role);
+    }
+
+    @GetMapping("/{roleName}/permissions")
+    public ResponseEntity<Set<String>> getRolePermissions(@PathVariable String tenantId, @PathVariable String roleName) {
+        Set<String> permissions = roleService.getPermissionsForRole(tenantId, roleName);
+        return ResponseEntity.ok(permissions);
+    }
+}
+```
+
+Now, tenants can **update and retrieve permissions dynamically**.
+
+---
+
+### **3️⃣ Implement Role-Based Security Using Dynamic Permissions**
+Modify `SecurityConfiguration.java` to check **permissions per role dynamically**:
+
+```java
+@Configuration
+@EnableWebSecurity
+public class SecurityConfiguration {
+
+    @Autowired
+    private TenantRoleRepository roleRepository;
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http.authorizeHttpRequests((auth) -> auth
+            .requestMatchers("/api/admin/**").hasRole("ADMIN")
+            .anyRequest().access((authentication, context) -> {
+                String tenantId = TenantContext.getTenantId();
+                String userRole = getUserRole(authentication);
+
+                Set<String> allowedActions = roleRepository.findPermissionsByTenantAndRole(tenantId, userRole);
+
+                return allowedActions.contains(context.getRequest().getRequestURI()) ? 
+                    new AuthorizationDecision(true) : new AuthorizationDecision(false);
+            })
+        );
+
+        return http.build();
+    }
+}
+```
+This ensures **API access is controlled dynamically based on the user's assigned role and its permissions**.
+
+---
+
+### **4️⃣ Deploy & Test**
+✅ **Create a Role for a Tenant**
+```bash
+POST /api/tenants/TENANT1/roles/create?roleName=MANAGER
+```
+
+✅ **Assign Permissions to Role**
+```bash
+POST /api/tenants/TENANT1/roles/MANAGER/permissions
+Body: ["CREATE_EVENT", "EDIT_PROJECT"]
+```
+
+✅ **Ensure Role Can Access Only Assigned APIs**
+Now, users with `MANAGER` can only **create events** and **edit projects**, but **not delete users or modify other tenants**.
+
+Would you like **UI integration for managing roles and permissions**? 🚀
+
+
+## 8. UI integration for managing roles and permissions
