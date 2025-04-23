@@ -163,7 +163,9 @@ Would you like to add features like **event creation, editing, or color-coded ev
 
 # Backend API
 
-## 1. jhipster setup a application event_bookings, project type monolithic, database postgress, authenticate JWT, Generate Sprint Boot REST APIs, create JPA repositories, Frontend UI components ReactJS, Multi tenant, multi language
+## 1. Application Type: monolithic
+
+jhipster setup a application event_bookings, project type monolithic, database postgress, authenticate JWT, Generate Sprint Boot REST APIs, create JPA repositories, Frontend UI components ReactJS, Multi tenant, multi language
 
 You're looking to set up a **JHipster application** with **EventBookings and Projects**, using a **monolithic architecture**, **PostgreSQL**, **JWT authentication**, **Spring Boot REST APIs**, **JPA repositories**, a **ReactJS frontend**, **multi-tenancy**, and **multi-language support**. Let’s break it down step by step 🚀.
 
@@ -315,6 +317,287 @@ Now you have **multi-tenant**, **multi-language**, **React + Spring Boot**, and 
 
 Would you like **dynamic tenant creation** or **role-based permissions** for event bookings? 😊
 
+## 2. Application type: microservice
 
+jhipster setup a application event_bookings, project type microservice, database postgress, authenticate JWT, Generate Sprint Boot REST APIs, create JPA repositories, Frontend UI components ReactJS, Multi tenant, multi language
+
+
+Setting up a **JHipster microservice application** with **EventBookings and Projects**, using **PostgreSQL**, **JWT authentication**, **Spring Boot REST APIs**, **JPA repositories**, **ReactJS frontend**, **multi-tenancy**, and **multi-language support** requires multiple steps. Here's a complete setup guide 🚀.
+
+---
+
+## **1️⃣ Generate a JHipster Microservice**
+First, install JHipster globally:
+```bash
+npm install -g generator-jhipster
+```
+
+Create your **gateway** (React frontend + API gateway):
+```bash
+mkdir event-booking-gateway && cd event-booking-gateway
+jhipster
+```
+### **During setup, select:**
+- **Application type:** `Microservice gateway`
+- **Database:** `PostgreSQL`
+- **Authentication:** `JWT`
+- **Frontend Framework:** `React`
+- **Multi-language support:** ✅ (Choose your languages)
+- **Multi-tenancy:** ✅ (Schema-based or row-based)
+- **Service Discovery:** ✅ (`Consul` or `JHipster Registry`)
+
+This will generate a **React-based UI** along with an API gateway.
+
+---
+
+## **2️⃣ Generate Microservices**
+Each **microservice** manages different entities (**Projects & EventBookings**).  
+Create the **Project microservice**:
+```bash
+mkdir project-service && cd project-service
+jhipster
+```
+Choose:
+- **Application type:** `Microservice`
+- **Database:** `PostgreSQL`
+- **Authentication:** `JWT`
+- **Service Discovery:** `Consul` or `JHipster Registry`
+
+Create the **EventBooking microservice**:
+```bash
+mkdir event-booking-service && cd event-booking-service
+jhipster
+```
+Follow the same setup process.
+
+---
+
+## **3️⃣ Define Multi-Tenant Entities**
+Modify **Projects** and **EventBookings** to store tenant ID.
+
+### ✅ **Projects Entity**
+```java
+@Entity
+@Table(name = "projects")
+public class Project {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+    private String description;
+
+    @Column(nullable = false)
+    private String tenantId;  // Each tenant's data is separated
+}
+```
+
+### ✅ **EventBookings Entity**
+```java
+@Entity
+@Table(name = "event_bookings")
+public class EventBooking {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private Instant startDate;
+    private Instant endDate;
+    private String note;
+
+    @Column(nullable = false)
+    private String tenantId;
+}
+```
+
+---
+
+## **4️⃣ Configure Multi-Tenancy**
+### ✅ **Row-Based Multi-Tenancy (Shared Database)**
+Modify repositories to **filter queries by tenant ID**:
+
+```java
+@Repository
+public interface ProjectRepository extends JpaRepository<Project, Long> {
+    List<Project> findByTenantId(String tenantId);
+}
+
+@Repository
+public interface EventBookingRepository extends JpaRepository<EventBooking, Long> {
+    List<EventBooking> findByTenantId(String tenantId);
+}
+```
+
+### ✅ **Schema-Based Multi-Tenancy (Separate Databases)**
+Modify **`application.yml`** to dynamically switch tenants:
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/{tenantDb}
+```
+
+---
+
+## **5️⃣ Enable JWT Tenant Assignment**
+Modify **TokenProvider.java** to store `tenantId`:
+
+```java
+@Override
+public String createToken(Authentication authentication) {
+    User user = (User) authentication.getPrincipal();
+    String tenantId = user.getTenantId();
+
+    return Jwts.builder()
+        .setSubject(user.getUsername())
+        .claim("tenantId", tenantId)
+        .signWith(SignatureAlgorithm.HS512, secretKey)
+        .compact();
+}
+```
+
+---
+
+## **6️⃣ Setup Multi-Language Support**
+Modify **i18n configuration** in the `gateway-service`.
+
+#### ✅ **Enable Multi-Language in React**
+```jsx
+import { useTranslation } from "react-i18next";
+
+const MyComponent = () => {
+    const { t } = useTranslation();
+    return <h1>{t("welcome_message")}</h1>;
+};
+```
+
+Edit `src/main/webapp/i18n/en.json`:
+```json
+{
+    "welcome_message": "Welcome to Event Booking!"
+}
+```
+Add other language files (`vi.json`, `fr.json`, etc.).
+
+---
+
+## **7️⃣ Deploy & Run**
+Start **Consul** (or JHipster Registry), then run the services:
+
+```bash
+docker-compose up -d
+```
+
+Start each microservice:
+```bash
+cd project-service && ./mvnw
+cd event-booking-service && ./mvnw
+cd event-booking-gateway && npm start
+```
+
+Your **multi-tenant microservice architecture** is live! 🎉
+
+Would you like to **automate tenant creation** or **add role-based permissions**? 😊
+
+## 3. add role-based permissions
+
+Adding **role-based permissions** to your JHipster microservice architecture ensures that different users (e.g., **Admin**, **User**, **Tenant Owner**) have restricted access to specific functionalities. Here’s how you can configure **RBAC (Role-Based Access Control)** in JHipster:
+
+---
+
+### **1️⃣ Define User Roles**
+JHipster uses **Spring Security** with **JWT authentication**, so you need to set up roles.
+
+Modify `AuthoritiesConstants.java`:
+
+```java
+public final class AuthoritiesConstants {
+    public static final String ADMIN = "ROLE_ADMIN";
+    public static final String USER = "ROLE_USER";
+    public static final String TENANT_OWNER = "ROLE_TENANT_OWNER";
+}
+```
+
+Now, users can be assigned these roles!
+
+---
+
+### **2️⃣ Assign Roles to Users**
+Modify `User.java`:
+
+```java
+@ManyToMany
+@JoinTable(
+    name = "jhi_user_authority",
+    joinColumns = @JoinColumn(name = "user_id", referencedColumnName = "id"),
+    inverseJoinColumns = @JoinColumn(name = "authority_name", referencedColumnName = "name")
+)
+private Set<Authority> authorities = new HashSet<>();
+```
+
+---
+
+### **3️⃣ Secure API Endpoints**
+Restrict **Admin**, **User**, and **Tenant Owner** permissions in `SecurityConfiguration.java`:
+
+```java
+@Configuration
+@EnableWebSecurity
+public class SecurityConfiguration {
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .authorizeHttpRequests()
+            .requestMatchers("/api/admin/**").hasRole("ADMIN") // Admin Only
+            .requestMatchers("/api/tenants/**").hasRole("TENANT_OWNER") // Tenant Owner Only
+            .requestMatchers("/api/events/**").hasAnyRole("USER", "TENANT_OWNER") // General Access
+            .anyRequest().authenticated()
+            .and()
+            .oauth2ResourceServer(OAuth2ResourceServerConfigurer::jwt);
+        
+        return http.build();
+    }
+}
+```
+
+This ensures **only authorized users** can access certain endpoints.
+
+---
+
+### **4️⃣ Assign Roles via API**
+Create an **Admin API** to manage role assignments dynamically:
+
+```java
+@RestController
+@RequestMapping("/api/admin")
+public class RoleController {
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @PostMapping("/assign-role")
+    public ResponseEntity<User> assignRole(@RequestParam String username, @RequestParam String role) {
+        User user = userRepository.findOneByLogin(username).orElseThrow();
+        user.getAuthorities().add(new Authority(role));
+        userRepository.save(user);
+        return ResponseEntity.ok(user);
+    }
+}
+```
+
+Now, **Admin users** can **assign roles** to other users via API.
+
+---
+
+### **5️⃣ Deploy & Test**
+- Start the backend (`./mvnw`)
+- Use **Postman** or **cURL** to send test requests
+
+✅ Example API calls:
+- **`POST /api/admin/assign-role?username=johndoe&role=ROLE_TENANT_OWNER`**
+- **Restrict `EventBooking` management to only `TENANT_OWNER`**
+
+Would you like **dynamic tenant role creation** or **custom JWT claims for roles**? 🚀
 
 
