@@ -301,3 +301,43 @@ VALUES (
 
 🚀 **Bạn có thể đổi `jscweekdays` nếu muốn chạy vào ngày khác trong tuần!**  
 Bạn muốn chạy vào một ngày cụ thể khác không? 😊
+
+Bạn muốn thay đổi lịch chạy của một **pgAgent job** đã tồn tại? Bạn có thể thực hiện cập nhật bằng cách tìm ID của job và sửa thông tin lịch trình.
+
+### 🔹 **1. Xác định `jobid` của job cần cập nhật**
+```sql
+SELECT jobid, jobname FROM pgagent.pga_job;
+```
+📌 **Ghi lại `jobid` của job bạn muốn cập nhật.**
+
+---
+
+### 🔹 **2. Xóa lịch trình cũ nếu cần**
+Bạn có thể xóa lịch trình hiện tại trước khi thêm cái mới:
+
+```sql
+DELETE FROM pgagent.pga_schedule WHERE jscjobid = [JOB_ID];
+```
+
+📌 **Thay `[JOB_ID]` bằng giá trị `jobid` đã tìm được.**
+
+---
+
+### 🔹 **3. Thêm lịch trình mới**
+Nếu bạn muốn chạy job **mỗi tuần một lần** vào **Thứ Hai lúc 2h sáng**, sử dụng:
+
+```sql
+INSERT INTO pgagent.pga_schedule (jscjobid, jscname, jscenabled, jscminutes, jschours, jscweekdays)
+VALUES (
+    [JOB_ID], -- ID của job cần cập nhật
+    'Weekly Update',
+    true,
+    '0',  -- Chạy vào phút thứ 0
+    '2',  -- Chạy vào 2h sáng
+    '1'   -- Chạy vào thứ Hai (1 = Monday)
+);
+```
+
+✅ **Sau khi cập nhật**, pgAgent sẽ chạy job theo lịch trình mới!  
+
+Bạn muốn chạy vào ngày hoặc giờ khác không? 😊
