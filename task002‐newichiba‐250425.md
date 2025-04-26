@@ -9,7 +9,7 @@ CREATE TABLE product_views (
     product_id INT NOT NULL,
     user_ip TEXT NOT NULL,
     user_agent TEXT NULL,
-    view_time TIMESTAMP DEFAULT NOW()
+    view_time TIMESTAMP DEFAULT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
 );
 ```
 
