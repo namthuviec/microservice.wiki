@@ -8,6 +8,7 @@ CREATE TABLE product_views (
     id SERIAL PRIMARY KEY,
     product_id INT NOT NULL,
     user_ip TEXT NOT NULL,
+    user_agent TEXT NULL,
     view_time TIMESTAMP DEFAULT NOW()
 );
 ```
